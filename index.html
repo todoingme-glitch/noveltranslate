@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>소설 번역기 — Gemini API</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0e0d;
+    --surface: #1a1917;
+    --surface2: #232220;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0ede8;
+    --muted: #8a8680;
+    --accent: #c8a96e;
+    --accent2: #e8c98a;
+    --danger: #d46060;
+    --success: #6aaa80;
+    --radius: 10px;
+    --font-body: 'DM Sans', sans-serif;
+    --font-serif: 'Instrument Serif', serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  .page { position: relative; z-index: 1; max-width: 780px; margin: 0 auto; padding: 3rem 2rem 6rem; }
+
+  header { margin-bottom: 3rem; }
+  header h1 {
+    font-family: var(--font-serif);
+    font-size: 2.4rem;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin-bottom: 0.4rem;
+  }
+  header p { font-size: 13px; color: var(--muted); font-family: var(--font-mono); }
+
+  .section { margin-bottom: 1.5rem; }
+  .section-label {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+
+  input[type=password], textarea, select {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+  input[type=password]:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+  }
+  textarea { min-height: 200px; resize: vertical; line-height: 1.7; }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238a8680' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+  select option { background: #1a1917; }
+
+  .tabs { display: flex; gap: 2px; margin-bottom: 12px; background: var(--surface); border-radius: var(--radius); padding: 3px; width: fit-content; }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 6px 16px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .tab-btn.active { background: var(--surface2); color: var(--text); }
+
+  input[type=file] {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  input[type=file]::file-selector-button {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-right: 10px;
+  }
+
+  .slider-row { display: flex; align-items: center; gap: 14px; }
+  input[type=range] {
+    flex: 1;
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    outline: none;
+    appearance: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  .slider-val { font-family: var(--font-mono); font-size: 13px; color: var(--accent); min-width: 64px; text-align: right; }
+
+  .char-count { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-align: right; margin-top: 6px; }
+  .file-info { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .actions { display: flex; gap: 10px; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 10px 22px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border2);
+    cursor: pointer;
+    transition: all 0.15s;
+    background: transparent;
+    color: var(--text);
+  }
+  .btn:hover { background: var(--surface2); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #0f0e0d; font-weight: 500; }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); }
+
+  .chunk-info { font-family: var(--font-mono); font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .pill { background: var(--surface2); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; font-size: 11px; color: var(--accent); }
+
+  .status-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 1.5rem;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .status-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .status-value { color: var(--accent); font-size: 13px; }
+  .status-idle { color: var(--muted); }
+  .status-running { color: var(--accent2); }
+  .status-done { color: var(--success); }
+  .status-error-label { color: var(--danger); }
+
+  .progress-track { height: 2px; background: var(--surface2); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.5s ease; width: 0%; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  .error-msg { font-family: var(--font-mono); font-size: 13px; color: var(--danger); background: rgba(212,96,96,0.08); border: 1px solid rgba(212,96,96,0.2); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 1rem; display: none; }
+
+  .result-wrap { margin-top: 2rem; }
+  .result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .result-title { font-family: var(--font-serif); font-style: italic; font-size: 1.1rem; color: var(--text); }
+  .result-actions { display: flex; gap: 8px; }
+  .result-btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .result-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  .result-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    font-size: 14px;
+    line-height: 1.9;
+    min-height: 480px;
+    max-height: 640px;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+    color: #d8d4ce;
+    font-family: 'Instrument Serif', serif;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface2) transparent;
+    outline: none;
+    cursor: text;
+  }
+  .result-area:empty:before {
+    content: attr(data-placeholder);
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-style: italic;
+    pointer-events: none;
+  }
+  /* 선택된 텍스트 하이라이트 */
+  .result-area ::selection { background: rgba(200,169,110,0.25); }
+  .result-area::placeholder { color: var(--muted); font-family: var(--font-body); font-style: italic; }
+
+  /* 우클릭 컨텍스트 메뉴 */
+  .ctx-menu {
+    position: fixed;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 4px;
+    z-index: 1000;
+    min-width: 160px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .ctx-item {
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ctx-item:hover { background: var(--surface); }
+  .ctx-item .ctx-icon { font-size: 14px; opacity: 0.7; }
+
+  /* 유의어 팝업 */
+  .syn-popup {
+    position: fixed;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 12px;
+    z-index: 1001;
+    width: 300px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .syn-header {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .syn-close {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 16px; line-height: 1; padding: 0;
+  }
+  .syn-close:hover { color: var(--text); }
+  .syn-selected-word {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent);
+    background: rgba(200,169,110,0.1);
+    border-radius: 4px;
+    padding: 3px 8px;
+    margin-bottom: 10px;
+    display: inline-block;
+  }
+  .syn-list { display: flex; flex-direction: column; gap: 4px; }
+  .syn-option {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .syn-option:hover { border-color: var(--accent); }
+  .syn-option .syn-word { font-size: 14px; color: var(--text); font-weight: 500; }
+  .syn-option .syn-note { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--font-mono); }
+  .syn-loading { text-align: center; padding: 16px; font-size: 13px; color: var(--muted); font-family: var(--font-mono); }
+  .syn-sentence-preview {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: rgba(200,169,110,0.06);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 4px 4px 0;
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
+    line-height: 1.6;
+  }
+
+  .info-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-top: -0.5rem;
+    margin-bottom: 1.5rem;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .info-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+  .info-label { color: var(--muted); font-size: 12px; }
+  .info-val { color: var(--accent2); font-size: 13px; }
+
+  .divider { height: 1px; background: var(--border); margin: 2rem 0; }
+
+  @media (max-width: 600px) {
+    .page { padding: 2rem 1.2rem 4rem; }
+    header h1 { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Novel Translator</h1>
+    <p>gemini-2.5-flash · korean → english</p>
+  </header>
+
+  <div class="section">
+    <div class="section-label">Gemini API 키</div>
+    <input type="password" id="api-key" placeholder="AIza..." autocomplete="off"
+      oninput="checkKey(this)" />
+    <div style="margin-top:6px; font-size:12px;" id="key-status" style="color:var(--muted);">
+      <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent); text-decoration:none;">aistudio.google.com/apikey</a>에서 무료로 발급
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">원문 입력</div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('text')">텍스트 직접 입력</button>
+      <button class="tab-btn" onclick="switchTab('file')">파일 업로드 (.txt)</button>
+    </div>
+    <div id="tab-text">
+      <textarea id="text-input" placeholder="여기에 소설 텍스트를 붙여넣으세요..."></textarea>
+      <div class="char-count" id="char-count"></div>
+    </div>
+    <div id="tab-file" style="display:none;">
+      <input type="file" id="file-input" accept=".txt" />
+      <div class="file-info" id="file-info"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">모델 선택</div>
+    <select id="model-select" onchange="updateCostInfo()">
+      <option value="gemini-2.5-flash">Gemini 2.5 Flash — 무료 250 req/day · $0.30/$2.50 per 1M tok</option>
+      <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite — 무료 1,000 req/day · $0.10/$0.40 per 1M tok</option>
+      <option value="gemini-2.5-pro">Gemini 2.5 Pro — 무료 100 req/day · $1.25/$10 per 1M tok</option>
+    </select>
+    <div style="margin-top:6px; font-size:12px; color:var(--muted);" id="model-note">
+      성인 콘텐츠는 일부 청크에서 safety 필터로 차단될 수 있습니다.
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">번역 스타일</div>
+    <select id="style-select">
+      <option value="literary">Literary — 문학적, 자연스러운 영문</option>
+      <option value="faithful">Faithful — 원문에 충실한 직역</option>
+      <option value="dynamic">Dynamic — 읽기 쉽고 생동감 있는 번역</option>
+    </select>
+  </div>
+
+  <div class="section">
+    <div class="section-label">청크 크기</div>
+    <div class="slider-row">
+      <input type="range" id="chunk-size" min="500" max="5000" step="500" value="2000"
+        oninput="updateCostInfo()" />
+      <span class="slider-val" id="chunk-val">5,000자</span>
+    </div>
+  </div>
+
+  <div class="info-box" id="cost-info">
+    <div class="info-row"><span class="info-label">예상 청크 수</span><span class="info-val" id="est-chunks">—</span></div>
+    <div class="info-row"><span class="info-label">전체 번역 예상 비용</span><span class="info-val" id="est-cost">—</span></div>
+    <div id="free-warning" style="display:none; margin-top:10px; font-size:12px; color:var(--accent);">⚠ 무료 한도 초과 — 나머지는 내일(태평양 시각 자정 리셋) 이후 번역 가능</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="start-btn" onclick="startTranslation()">번역 시작</button>
+    <button class="btn" id="stop-btn" onclick="stopTranslation()" disabled>중단</button>
+    <div class="chunk-info" id="chunk-info" style="display:none;"></div>
+  </div>
+
+  <div class="status-box">
+    <div class="status-row">
+      <span class="status-label">상태</span>
+      <span id="status-text" class="status-value status-idle">대기 중</span>
+    </div>
+    <div class="status-row" style="margin-bottom:6px;">
+      <span class="status-label">진행</span>
+      <span id="prog-label" class="status-value">— / —</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+    <div style="display:flex; justify-content:space-between; margin-top:10px;">
+      <span style="font-size:12px; color:var(--muted);">경과 시간 <span id="elapsed-time" style="color:var(--accent); font-family:var(--font-mono);">00:00</span></span>
+      <span style="font-size:12px; color:var(--muted);">예상 잔여 <span id="eta-time" style="color:var(--accent); font-family:var(--font-mono);">—</span></span>
+    </div>
+    <div id="log-line" style="margin-top:8px; font-size:12px; color:var(--muted); min-height:16px;"></div>
+  </div>
+
+  <div class="error-msg" id="error-msg"></div>
+
+  <div class="result-wrap" id="result-wrap">
+    <div class="result-header">
+      <span class="result-title">Translation</span>
+      <div class="result-actions">
+        <button class="result-btn" onclick="copyResult()">복사</button>
+        <button class="result-btn" onclick="downloadResult()">다운로드 .txt</button>
+      </div>
+    </div>
+    <div id="result-area" contenteditable="true"
+      style="white-space:pre-wrap;"
+      data-placeholder="번역 결과가 여기에 표시됩니다..."></div>
+  </div>
+
+  <!-- 우클릭 컨텍스트 메뉴 -->
+  <div class="ctx-menu" id="ctx-menu" style="display:none;">
+    <div class="ctx-item" onclick="openSynPopup()">
+      <span class="ctx-icon">✦</span> 유의어 제안 / 문장 수정
+    </div>
+  </div>
+
+  <!-- 유의어 팝업 -->
+  <div class="syn-popup" id="syn-popup" style="display:none;">
+    <div class="syn-header">
+      <span>AI 유의어 제안</span>
+      <button class="syn-close" onclick="closeSynPopup()">×</button>
+    </div>
+    <div id="syn-selected-word" class="syn-selected-word"></div>
+    <div id="syn-list" class="syn-list"></div>
+  </div>
+</div>
+
+<script>
+let stopped = false;
+let currentTab = 'text';
+let fileContent = '';
+let translatedChunks = [];
+
+const MODEL_INFO = {
+  'gemini-2.5-flash':      { rpd: 250,  inputPrice: 0.30, outputPrice: 2.50, maxChunk: 5000 },
+  'gemini-2.5-flash-lite': { rpd: 1000, inputPrice: 0.10, outputPrice: 0.40, maxChunk: 5000 },
+  'gemini-2.5-pro':        { rpd: 100,  inputPrice: 1.25, outputPrice: 10.0, maxChunk: 5000 },
+};
+
+function getTextLength() {
+  return currentTab === 'text'
+    ? document.getElementById('text-input').value.length
+    : fileContent.length;
+}
+
+function updateCostInfo() {
+  const model = document.getElementById('model-select').value;
+  const info = MODEL_INFO[model];
+  const slider = document.getElementById('chunk-size');
+  const chunkSize = parseInt(slider.value);
+  document.getElementById('chunk-val').textContent = chunkSize.toLocaleString() + '자';
+
+  const textLen = getTextLength();
+  const numChunks = textLen > 0 ? Math.ceil(textLen / chunkSize) : 0;
+  document.getElementById('est-chunks').textContent = numChunks > 0 ? numChunks + '개 청크' : '—';
+
+  const overLimit = numChunks > info.rpd;
+  if (textLen === 0) { document.getElementById('est-cost').textContent = '—'; document.getElementById('free-warning').style.display = 'none'; return; }
+  const totalInputTokens = textLen / 1.5;
+  const totalOutputTokens = totalInputTokens * 1.3;
+  const totalCost = (totalInputTokens / 1e6) * info.inputPrice + (totalOutputTokens / 1e6) * info.outputPrice;
+  document.getElementById('est-cost').textContent = totalCost < 0.001 ? '< $0.001 (거의 무료)' : '$' + totalCost.toFixed(4);
+  document.getElementById('free-warning').style.display = overLimit ? '' : 'none';
+}
+
+function checkKey(input) {
+  const raw = input.value;
+  const safe = raw.replace(/[^\x20-\x7E]/g, '').trim();
+  const el = document.getElementById('key-status');
+  if (raw.length === 0) {
+    el.innerHTML = `<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent); text-decoration:none;">aistudio.google.com/apikey</a>에서 무료로 발급`;
+    el.style.color = 'var(--muted)';
+  } else if (raw !== safe) {
+    el.textContent = `⚠ 비ASCII 문자 감지 — 저장 시 자동 제거됨 (${safe.length}자 유효)`;
+    el.style.color = 'var(--danger)';
+  } else {
+    el.textContent = `✓ ${safe.length}자 입력됨`;
+    el.style.color = 'var(--success)';
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-text').style.display = tab === 'text' ? '' : 'none';
+  document.getElementById('tab-file').style.display = tab === 'file' ? '' : 'none';
+  document.querySelectorAll('.tab-btn').forEach((b, i) =>
+    b.classList.toggle('active', (i === 0 && tab === 'text') || (i === 1 && tab === 'file'))
+  );
+}
+
+document.getElementById('text-input').addEventListener('input', function () {
+  const len = this.value.length;
+  document.getElementById('char-count').textContent = len > 0 ? len.toLocaleString() + '자' : '';
+  updateCostInfo();
+});
+
+document.getElementById('file-input').addEventListener('change', function () {
+  const f = this.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    fileContent = e.target.result;
+    document.getElementById('file-info').textContent = f.name + ' · ' + fileContent.length.toLocaleString() + '자';
+    updateCostInfo();
+  };
+  r.readAsText(f, 'UTF-8');
+});
+
+function splitChunks(text, size) {
+  // 문장 경계(마침표/느낌표/물음표 뒤)나 문단 경계에서 자르기
+  const chunks = [];
+  let i = 0;
+  while (i < text.length) {
+    let end = i + size;
+    if (end >= text.length) {
+      chunks.push(text.slice(i));
+      break;
+    }
+    // 1순위: 문단 경계 (\n\n)
+    let cut = -1;
+    const doubleNl = text.lastIndexOf('\n\n', end);
+    if (doubleNl > i + size * 0.4) cut = doubleNl + 2;
+
+    // 2순위: 줄바꿈
+    if (cut === -1) {
+      const nl = text.lastIndexOf('\n', end);
+      if (nl > i + size * 0.4) cut = nl + 1;
+    }
+
+    // 3순위: 문장 끝 (. ! ? 뒤 공백)
+    if (cut === -1) {
+      const sentenceEnd = text.slice(i + Math.floor(size * 0.4), end + 100)
+        .search(/[.!?]["""'\s]/);
+      if (sentenceEnd !== -1) cut = i + Math.floor(size * 0.4) + sentenceEnd + 2;
+    }
+
+    // 4순위: 공백
+    if (cut === -1) {
+      const sp = text.lastIndexOf(' ', end);
+      if (sp > i + size * 0.4) cut = sp + 1;
+    }
+
+    if (cut === -1 || cut <= i) cut = end;
+    chunks.push(text.slice(i, cut));
+    i = cut;
+  }
+  return chunks;
+}
+
+function stylePrompt(style) {
+  if (style === 'faithful') return 'Translate faithfully and closely to the original Korean, preserving sentence structure where natural.';
+  if (style === 'dynamic') return 'Translate into dynamic, vivid English that reads naturally and engagingly for English readers.';
+  return 'Translate into literary English prose, preserving the tone, style, and atmosphere of the original Korean.';
+}
+
+async function translateChunk(apiKey, chunk, style, idx, total) {
+  const model = document.getElementById('model-select').value;
+  const MAX_RETRIES = 5;
+  const RETRY_DELAYS = [5000, 15000, 30000, 60000, 120000];
+
+  const prompt = `${stylePrompt(style)}
+
+This is part ${idx + 1} of ${total} of a Korean novel. Translate ONLY the text provided below into English. Do not add any commentary, notes, or explanations. Output only the translated text.
+
+---
+${chunk}
+---`;
+
+  let usedWorkaround = false;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` + apiKey,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 8192 },
+          safetySettings: [
+            { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+            { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+            { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+            { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+          ]
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    if (data.error) {
+      const msg = data.error.message || '';
+      const isRetryable = msg.includes('high demand') || msg.includes('overloaded') ||
+                          msg.includes('temporarily') || res.status === 503 || res.status === 429;
+      if (isRetryable && attempt < MAX_RETRIES) {
+        const wait = RETRY_DELAYS[attempt];
+        log(`서버 과부하 — ${Math.round(wait/1000)}초 후 재시도... (${attempt+1}/${MAX_RETRIES})`);
+        setStatus(`재시도 대기 중 (${Math.round(wait/1000)}초)...`, 'running');
+        await sleep(wait);
+        continue;
+      }
+      throw new Error(data.error.message);
+    }
+
+    const candidate = data.candidates?.[0];
+    const finishReason = candidate?.finishReason;
+    const isSafetyBlocked = finishReason === 'SAFETY' || finishReason === 'RECITATION' ||
+                            (!candidate?.content && data.promptFeedback?.blockReason);
+
+    if (isSafetyBlocked) {
+      log(`⚠ 청크 ${idx+1} safety 차단 — 원문 보존`);
+      return `[safety 차단 - 원문]\n${chunk}`;
+    }
+
+    const text = candidate?.content?.parts?.[0]?.text;
+    if (!text) {
+      if (attempt < MAX_RETRIES) { await sleep(RETRY_DELAYS[attempt]); continue; }
+      return `[번역 실패 - 빈 응답]\n${chunk}`;
+    }
+    return text;
+  }
+  return `[번역 실패 - 최대 재시도 초과]\n${chunk}`;
+}
+
+let timerInterval = null;
+let startTime = null;
+
+function startTimer() {
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(elapsed / 60).toString().padStart(2, '0');
+    const s = (elapsed % 60).toString().padStart(2, '0');
+    document.getElementById('elapsed-time').textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+async function startTranslation() {
+  try {
+    const apiKey = document.getElementById('api-key').value.trim();
+    if (!apiKey) { showError('API 키를 입력해주세요.'); return; }
+
+    const rawText = currentTab === 'text'
+      ? document.getElementById('text-input').value.trim()
+      : fileContent.trim();
+    if (!rawText) { showError('번역할 텍스트를 입력하거나 파일을 업로드해주세요.'); return; }
+
+    const chunkSize = parseInt(document.getElementById('chunk-size').value);
+    const style = document.getElementById('style-select').value;
+    const model = document.getElementById('model-select').value;
+    const chunks = splitChunks(rawText, chunkSize);
+    const capped = false;
+
+    stopped = false;
+    translatedChunks = new Array(chunks.length).fill('');
+
+    hideError();
+    document.getElementById('start-btn').disabled = true;
+    document.getElementById('stop-btn').disabled = false;
+    setResultText('');
+    document.getElementById('elapsed-time').textContent = '00:00';
+    document.getElementById('eta-time').textContent = '—';
+
+    startTimer();
+
+    const info = document.getElementById('chunk-info');
+    info.style.display = 'flex';
+    info.innerHTML = `<span class="pill">${chunks.length}개 청크</span><span class="pill">${model.split('/').pop()}</span>`;
+
+    setStatus('번역 시작...', 'running');
+    log(`모델: ${model} · ${chunks.length}개 청크 · 청크당 최대 ${chunkSize.toLocaleString()}자`);
+
+    const chunkStartTimes = [];
+
+    for (let i = 0; i < chunks.length; i++) {
+      if (stopped) { setStatus('중단됨', 'idle'); log('사용자가 번역을 중단했습니다.'); break; }
+
+      setStatus(`청크 ${i + 1} / ${chunks.length} 번역 중...`, 'running');
+      setProgress(i, chunks.length);
+      log(`API 요청 전송 중... (청크 ${i + 1})`);
+
+      const chunkStart = Date.now();
+      try {
+        translatedChunks[i] = await translateChunk(apiKey, chunks[i], style, i, chunks.length);
+        const chunkElapsed = (Date.now() - chunkStart) / 1000;
+        chunkStartTimes.push(chunkElapsed);
+
+        // ETA calculation based on average chunk time
+        const avgTime = chunkStartTimes.reduce((a, b) => a + b, 0) / chunkStartTimes.length;
+        const remaining = chunks.length - (i + 1);
+        const etaSec = Math.round(avgTime * remaining);
+        const em = Math.floor(etaSec / 60).toString().padStart(2, '0');
+        const es = (etaSec % 60).toString().padStart(2, '0');
+        document.getElementById('eta-time').textContent = remaining > 0 ? `${em}:${es}` : '—';
+
+        const charCount = translatedChunks[i].length;
+        if (charCount < 10) {
+          // 번역 결과가 너무 짧으면 경고 표시 (누락 의심)
+          log(`⚠ 청크 ${i + 1} 번역 결과가 매우 짧음 (${charCount}자) — 누락 의심`);
+        } else {
+          log(`청크 ${i + 1} 완료 (${chunkElapsed.toFixed(1)}초, ${charCount.toLocaleString()}자 번역됨)`);
+        }
+        // filter(Boolean) 대신 인덱스 순서 유지 — 미완료 청크는 [번역 중...] 표시
+        const display = translatedChunks.map((t, idx) =>
+          t ? t : `[청크 ${idx + 1} 번역 대기 중...]`
+        ).join('\n\n---\n\n');
+        setResultText(display);
+      } catch (e) {
+        stopTimer();
+        setStatus('오류 발생', 'error');
+        showError('오류 (청크 ' + (i + 1) + '): ' + e.message);
+        log('상세: ' + e.message);
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('stop-btn').disabled = true;
+        return;
+      }
+
+      if (i < chunks.length - 1) {
+        log('다음 청크 대기 중... (0.6초)');
+        await sleep(600);
+      }
+    }
+
+    stopTimer();
+    setProgress(chunks.length, chunks.length);
+    document.getElementById('eta-time').textContent = '완료';
+    setResultText(translatedChunks.join('\n\n'));
+
+    // 차단된 청크 수 집계
+    const blockedCount = translatedChunks.filter(t => t.startsWith('[번역 불가') || t.startsWith('[번역 실패')).length;
+
+    if (!stopped) {
+      setStatus('번역 완료 ✓', 'done');
+      log(blockedCount > 0
+        ? `완료 — ⚠ ${blockedCount}개 청크 번역 실패 (결과에서 [번역 실패] 표시 확인)`
+        : '모든 청크 번역 완료!');
+    }
+    document.getElementById('start-btn').disabled = false;
+    document.getElementById('stop-btn').disabled = true;
+
+  } catch (e) {
+    stopTimer();
+    setStatus('예상치 못한 오류', 'error');
+    showError('예상치 못한 오류: ' + e.message);
+    document.getElementById('start-btn').disabled = false;
+    document.getElementById('stop-btn').disabled = true;
+  }
+}
+
+function stopTranslation() {
+  stopped = true;
+  document.getElementById('stop-btn').disabled = true;
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('status-text');
+  el.textContent = msg;
+  el.className = 'status-value';
+  if (type === 'running') el.classList.add('status-running');
+  else if (type === 'done') el.classList.add('status-done');
+  else if (type === 'error') el.classList.add('status-error-label');
+  else el.classList.add('status-idle');
+}
+
+function log(msg) {
+  document.getElementById('log-line').textContent = '› ' + msg;
+}
+
+function setProgress(done, total) {
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-label').textContent = done + ' / ' + total + ' (' + pct + '%)';
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = '';
+}
+
+function hideError() { document.getElementById('error-msg').style.display = 'none'; }
+
+function getResultText() {
+  return document.getElementById('result-area').innerText;
+}
+function setResultText(text) {
+  const el = document.getElementById('result-area');
+  el.innerText = text;
+}
+
+function copyResult() {
+  const text = getResultText();
+  if (!text) return;
+  navigator.clipboard.writeText(text).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+}
+
+function downloadResult() {
+  const text = getResultText();
+  if (!text) return;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'translation.txt';
+  a.click();
+}
+
+// ── 컨텍스트 메뉴 & 유의어 기능 ──────────────────────────
+
+let savedSelection = null;
+let selectedText = '';
+let selectedSentence = '';
+
+function getSentenceAround(text, word) {
+  // 선택된 단어가 포함된 문장 추출
+  const sentences = text.match(/[^.!?]*[.!?]+/g) || [text];
+  for (const s of sentences) {
+    if (s.includes(word)) return s.trim();
+  }
+  // 문장 구분이 안 되면 앞뒤 150자
+  const idx = text.indexOf(word);
+  if (idx === -1) return text.slice(0, 200);
+  const start = Math.max(0, idx - 150);
+  const end = Math.min(text.length, idx + 150);
+  return text.slice(start, end);
+}
+
+function saveSelection() {
+  const sel = window.getSelection();
+  if (sel.rangeCount > 0) {
+    savedSelection = sel.getRangeAt(0).cloneRange();
+  }
+}
+
+function restoreSelection() {
+  if (savedSelection) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedSelection);
+  }
+}
+
+// 우클릭 이벤트
+document.getElementById('result-area').addEventListener('contextmenu', function(e) {
+  const sel = window.getSelection();
+  const word = sel.toString().trim();
+  if (!word) return; // 선택 없으면 기본 메뉴
+
+  e.preventDefault();
+  selectedText = word;
+  selectedSentence = getSentenceAround(getResultText(), word);
+  saveSelection();
+
+  const menu = document.getElementById('ctx-menu');
+  menu.style.display = 'block';
+  // 화면 밖 넘침 방지
+  const x = Math.min(e.clientX, window.innerWidth - 200);
+  const y = Math.min(e.clientY, window.innerHeight - 80);
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+});
+
+// 다른 곳 클릭 시 메뉴 닫기
+document.addEventListener('click', function(e) {
+  const menu = document.getElementById('ctx-menu');
+  const popup = document.getElementById('syn-popup');
+  if (!menu.contains(e.target)) menu.style.display = 'none';
+  if (!popup.contains(e.target) && !menu.contains(e.target)) closeSynPopup();
+});
+
+async function openSynPopup() {
+  document.getElementById('ctx-menu').style.display = 'none';
+
+  const popup = document.getElementById('syn-popup');
+  const listEl = document.getElementById('syn-list');
+
+  // 팝업 위치 — ctx-menu가 있던 자리 근처
+  popup.style.display = 'block';
+  popup.style.left = Math.min(parseInt(document.getElementById('ctx-menu').style.left) + 10, window.innerWidth - 320) + 'px';
+  popup.style.top = Math.min(parseInt(document.getElementById('ctx-menu').style.top) + 10, window.innerHeight - 400) + 'px';
+
+  document.getElementById('syn-selected-word').textContent = `"${selectedText}"`;
+  listEl.innerHTML = '<div class="syn-loading">AI가 문맥을 분석 중...</div>';
+
+  const apiKey = document.getElementById('api-key').value.replace(/[^\x20-\x7E]/g, '').trim();
+  const model = document.getElementById('model-select').value;
+
+  if (!apiKey) {
+    listEl.innerHTML = '<div class="syn-loading" style="color:var(--danger)">API 키를 먼저 입력해주세요</div>';
+    return;
+  }
+
+  const prompt = `You are a literary editor helping revise an English translation of a Korean novel.
+
+The translator selected this word/phrase: "${selectedText}"
+It appears in this sentence: "${selectedSentence}"
+
+Suggest 4 alternative words or short phrases that would fit better in context. For each, also rewrite the full sentence naturally with that alternative substituted in.
+
+Respond ONLY with a JSON array, no markdown, no explanation:
+[
+  { "word": "alternative word or phrase", "note": "very brief reason (max 5 words)", "sentence": "full rewritten sentence" },
+  ...
+]`;
+
+  try {
+    const safeKey = apiKey;
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` + apiKey,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 600 },
+          safetySettings: [
+            { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+            { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+            { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+            { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+          ]
+        })
+      }
+    );
+
+    const data = await res.json();
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const jsonStr = raw.replace(/```json|```/g, '').trim();
+    const options = JSON.parse(jsonStr);
+
+    listEl.innerHTML = '';
+    options.forEach(opt => {
+      const div = document.createElement('div');
+      div.className = 'syn-option';
+      div.innerHTML = `
+        <div class="syn-word">${opt.word}</div>
+        <div class="syn-note">${opt.note}</div>
+        <div class="syn-sentence-preview">${opt.sentence}</div>`;
+      div.addEventListener('click', () => applySynonym(opt.word, opt.sentence));
+      listEl.appendChild(div);
+    });
+  } catch (err) {
+    listEl.innerHTML = `<div class="syn-loading" style="color:var(--danger)">오류: ${err.message}</div>`;
+  }
+}
+
+function applySynonym(newWord, newSentence) {
+  restoreSelection();
+  const sel = window.getSelection();
+  if (sel.rangeCount > 0) {
+    const range = sel.getRangeAt(0);
+    // 문장 전체 교체 또는 단어만 교체
+    if (newSentence) {
+      // 현재 선택된 단어가 속한 텍스트 노드에서 문장 전체를 찾아 교체
+      const el = document.getElementById('result-area');
+      el.innerText = el.innerText.replace(selectedSentence, newSentence);
+    } else {
+      range.deleteContents();
+      range.insertNode(document.createTextNode(newWord));
+    }
+  }
+  closeSynPopup();
+}
+
+function closeSynPopup() {
+  document.getElementById('syn-popup').style.display = 'none';
+  savedSelection = null;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
